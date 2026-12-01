@@ -1,0 +1,5 @@
+# STEP 6 로컬 시연 대시보드 전용 추가 의존성. 동결된 requirements.txt·pyproject.toml은 바꾸지 않는다.
+# 설치: python -m pip install -r requirements.txt -r requirements-dashboard.txt
+# 확인한 환경: Python 3.14.5, streamlit 1.67.0, altair 6.3.0
+streamlit>=1.50
+altair>=5.4

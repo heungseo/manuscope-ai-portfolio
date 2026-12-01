@@ -1,0 +1,10 @@
+[project]
+name = "manuscope-portfolio"
+version = "0.1.0"
+description = "Synthetic inventory-contract checks for the SCU 2026 ManuScope portfolio."
+requires-python = ">=3.10"
+dependencies = ["pandas>=2.0,<4", "numpy>=1.26,<3", "scikit-learn>=1.4,<2"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
