@@ -282,7 +282,17 @@ def page_approval(session: Session, context, latest_pass: int) -> None:
     if not pending:
         st.markdown(theme.callout("승인 대기 제안이 없다.", "ok"), unsafe_allow_html=True)
     else:
-        st.dataframe(data.pending_frame(report), hide_index=True, width="stretch")
+        pending_table = data.pending_frame(report)
+        table_key = f"ap_pending_{session.session_id}_{context.pass_no}"
+
+        def select_proposal_from_table() -> None:
+            rows = st.session_state[table_key].selection.rows
+            if rows and 0 <= rows[0] < len(pending_table):
+                st.session_state["ap_proposal"] = pending_table.iloc[rows[0]]["제안 ID"]
+
+        st.caption("표에서 제안을 클릭하면 아래 검토할 제안이 바뀝니다.")
+        st.dataframe(pending_table, hide_index=True, width="stretch", key=table_key,
+                     selection_mode="single-row", on_select=select_proposal_from_table)
         proposals = {p["proposal_id"]: p for p in report["proposals"]}
         pid = st.selectbox("검토할 제안", [p["proposal_id"] for p in pending], key="ap_proposal",
                            format_func=lambda i: f"{i} · {data.PROPOSAL_STATE.get(next(p['state'] for p in pending if p['proposal_id'] == i))}")
