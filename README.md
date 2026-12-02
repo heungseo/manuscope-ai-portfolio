@@ -18,6 +18,28 @@
 | 자연어 질의 | 오프라인 라우터가 읽기 전용 도구를 선택하고 근거와 수치를 정해진 양식에 표시합니다. |
 | 본인 기여 | 박흥서 출품자는 분석 기준일과 반품 처리 정책을 승인하고, 검증 설정이 고정된 뒤 최종 시험 1회 실행을 승인했습니다. 코드 구현에는 Cursor를, 교차검토에는 ChatGPT와 Claude를 활용했습니다. |
 
+## 로컬 실행
+
+> GitHub에서는 프로젝트 설명과 코드를 볼 수 있습니다. 대시보드는 아래 명령으로 **내 PC에서 서버를 시작한 뒤** 브라우저로 엽니다.
+
+**처음 한 번** · Windows PowerShell에서 실행합니다. 이미 저장소를 받았다면 첫 줄 대신 저장소 폴더를 연 다음 `cd portfolio`를 실행하세요.
+
+```powershell
+git clone https://github.com/heungseo/manuscope-ai-portfolio.git
+cd manuscope-ai-portfolio\portfolio
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dashboard.txt
+```
+
+**대시보드 시작** · `portfolio` 폴더의 PowerShell에서 실행합니다.
+
+```powershell
+$env:PYTHONPATH = "src;agent"
+.\.venv\Scripts\python.exe -m streamlit run dashboard/app.py --server.address 127.0.0.1 --server.port 8501
+```
+
+터미널에 실행 주소가 표시되면 브라우저에서 `http://127.0.0.1:8501`을 열고 **새 데모 세션**을 선택하세요. 사용 중에는 터미널을 열어두고, 종료할 때 **Ctrl+C**를 누릅니다.
+
 ## 개발 과정과 본인 기여
 
 이 공개 저장소는 원본을 동결한 뒤 출품용 파일을 분리해 만든 것입니다. 아래는 원본에서 진행한 개발과 검증의 주요 단계입니다.
@@ -46,26 +68,11 @@
 
 모든 수치는 합성 데이터에 해당합니다. 실제 공장 성능, 업무시간 절감, 외부 LLM 응답 성능은 미측정입니다.
 
-## 로컬 실행
-
-Windows PowerShell에서 저장소를 받은 뒤 실행합니다.
-
-```powershell
-cd portfolio
-python -m pip install -r requirements.txt -r requirements-dashboard.txt
-$env:PYTHONPATH = "src;agent"
-python -m streamlit run dashboard/app.py --server.address localhost --server.port 8501
-```
-
-브라우저에서 http://localhost:8501 을 열고 왼쪽의 **새 데모 세션**을 선택합니다. **예시 실행**으로 승인과 재검증을 마친 합성 결과도 볼 수 있습니다.
-
 ## 자료 찾아보기
 
-| 자료 | 위치 |
-|---|---|
-| 화면과 데모 동작 | [대시보드](portfolio/dashboard) |
-| 품목 추천, 관리자 검토, 질의, 감사 기록 | [에이전트](portfolio/agent/manuscope_agent) |
-| 수불 계산, 규칙 검증, 모델 비교 | [분석 엔진](portfolio/src/manuscope) |
-| 연구 집계 | [검증 결과](portfolio/experiments/full_validation/manifest.json) · [최종 시험 결과](portfolio/experiments/holdout/manifest.json) |
+- [대시보드 화면과 데모](portfolio/dashboard)
+- [추천·승인·질의·감사 기록](portfolio/agent/manuscope_agent)
+- [수불·규칙 검증·모델 비교](portfolio/src/manuscope)
+- [검증 집계](portfolio/experiments/full_validation/manifest.json) · [최종 시험 집계](portfolio/experiments/holdout/manifest.json)
 
 원본 동결 태그는 `manuscope-v1.0-portfolio-freeze`, 원본 커밋은 `8da94f4961c9ae682bafc14db7b3993dd041fd13`입니다. 이 출품 저장소에는 데모 코드와 봉인된 연구 집계 파일을 별도로 수록했습니다. 전체 테스트 세트와 원본 이력은 원본 동결본에 보관되어 있습니다.
