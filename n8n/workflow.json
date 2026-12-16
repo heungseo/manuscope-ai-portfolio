@@ -1,0 +1,169 @@
+{
+  "name": "ManuScope_Synthetic_Inventory",
+  "nodes": [
+    {
+      "id": "4f80f2a6-bc0f-4ff5-8f3c-cba43a0c309b",
+      "name": "합성 CSV 접수",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "parameters": {
+        "formTitle": "ManuScope AI | 합성 수불 검산",
+        "formDescription": "sample.csv 전용 · 실제 회사 자료를 올리지 마세요.",
+        "formFields": {
+          "values": [
+            {
+              "fieldName": "book0",
+              "fieldLabel": "sample.csv",
+              "fieldType": "file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".csv",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "ac8f6afd-1ba9-477e-b20a-ba30088a63a6"
+    },
+    {
+      "id": "67f9d727-ca1b-4310-a672-310bdf296754",
+      "name": "CSV 읽기",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "parameters": {
+        "operation": "csv",
+        "binaryPropertyName": "book0",
+        "options": {
+          "headerRow": true
+        }
+      },
+      "position": [
+        245,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4355209d-bdf4-4969-beed-98adf2fabb21",
+      "name": "기말 계산",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return (items=>{\n if(items.length!==6)throw Error('합성 6행 필요');\n const seen=new Set();\n function qty(v){\n  if(!/^(0|[1-9][0-9]{0,8})$/.test(String(v)))throw Error('수량은 0~999999999 정수');\n  return Number(v);\n }\n return items.map(({json:r})=>{\n  if(Object.keys(r).sort().join()!=='erp,external,id,opening,production,sales')throw Error('CSV 열 확인');\n  if(!/^I0[1-6]$/.test(r.id)||seen.has(r.id))throw Error('품목순번 오류 또는 중복');\n  seen.add(r.id);\n  const opening=qty(r.opening),production=qty(r.production),external=qty(r.external),sales=qty(r.sales);\n  return {json:{id:r.id,opening,production,external,sales,end:opening+production+external-sales,erp:r.erp==='NA'?null:qty(r.erp)}};\n });\n})($input.all());"
+      },
+      "position": [
+        490,
+        0
+      ]
+    },
+    {
+      "id": "5a20c9d7-274e-4253-aed3-1a3674239dd9",
+      "name": "ERP 대조",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return $input.all().map(({json:r})=>({json:{...r,diff:r.erp===null?null:r.erp-r.end,status:r.erp===null?'미확인':r.erp===r.end?'일치':'차이',negative:r.end<0?'Y':'N'}}))"
+      },
+      "position": [
+        735,
+        0
+      ]
+    },
+    {
+      "id": "d0d5bba5-e5ab-4479-8de8-89e9b16952b6",
+      "name": "합계 검산",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "return (items=>{\n const rows=items.map(i=>i.json),summary={};\n for(const key of ['opening','production','external','sales','end'])summary[key]=rows.reduce((s,r)=>s+r[key],0);\n for(const k of ['일치','차이','미확인'])summary[k]=rows.filter(r=>r.status===k).length;\n summary.음수=rows.filter(r=>r.negative==='Y').length;\n if(summary.opening+summary.production+summary.external-summary.sales!==summary.end)throw Error('합계 불일치');\n return [{json:{summary,rows}}];\n})($input.all());"
+      },
+      "position": [
+        980,
+        0
+      ]
+    },
+    {
+      "id": "8d5ffb61-76ba-4ce8-9cfd-e283ce1a5490",
+      "name": "월보 다운로드",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const {summary,rows}=$input.all()[0].json;\nconst csv=['품목순번,기초,승인생산,외주입고,판매,계산기말,ERP,ERP차이,대조,음수',...rows.map(r=>[r.id,r.opening,r.production,r.external,r.sales,r.end,r.erp,r.diff,r.status,r.negative].join(','))].join('\\r\\n');\nconst f=x=>x==null?'—':Number(x).toLocaleString('en-US'),valid=rows.filter(r=>r.erp!==null),sum=k=>valid.reduce((a,r)=>a+r[k],0)\nconst html=`<!doctype html><html lang=\"ko\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>합성 예제 제품수불월보</title>\n<style>body{margin:0;background:#f2f6f8;color:#143447;font:15px \"Malgun Gothic\",sans-serif}main{max-width:1240px;margin:auto;padding:3%}header{background:#12374d;color:white;padding:26px;border-radius:12px}small{color:#81e2cb;letter-spacing:2px}section{display:flex;flex-wrap:wrap;gap:14px}article{flex:1;background:white;padding:18px;border-radius:8px;margin:14px 0}b{font-size:22px;display:block;margin-top:6px}p{line-height:1.7}button,input{background:white;border:1px solid #bacdd5;padding:10px;border-radius:6px;margin:3px}button{cursor:pointer}button.on{background:#086e65;color:white}div{overflow:auto;max-height:58vh;margin-top:12px}table{width:100%;border-collapse:collapse;white-space:nowrap;background:white;font-size:14px;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px}th{position:sticky;top:0;background:#12415a;color:white}tr:nth-child(even){background:#edf4f6}td:nth-child(6){font-weight:bold}tr.neg td:nth-child(6),.warn{color:#b0391c}tr:hover{background:#def2ec}@media print{div{overflow:visible;max-height:none}button,input{display:none}table{font-size:10px}td,th{padding:4px}@page{size:A4 landscape}}</style>\n<main><header><small>MANUSCOPE AI　 /　 DEMO　 /　 합성자료</small><h1>합성 예제 제품수불월보</h1>가상 6품목　·　단위 EA　·　마감 미확정</header>\n<section>${['기초','승인생산 (+)','외주입고 (+)','판매 (−)','계산기말'].map((k,i)=>'<article>'+k+'<b>'+f(summary[['opening','production','external','sales','end'][i]])+'</b></article>').join('')}</section>\n<p>ERP 확인 ${valid.length}품목　|　ERP ${f(sum('erp'))} − 계산기말 ${f(sum('end'))} = 차이 ${f(sum('diff'))} EA<br>미확인 값은 — 로 표시합니다. 음수는 차이·미확인과 중복됩니다. 상단 합계는 전체 기준입니다.</p>\n<nav>${['전체','일치','차이','미확인','음수'].map(k=>'<button data-key=\"'+k+'\">'+k+' '+(summary[k]??rows.length)+'</button>').join('')} <input placeholder=\"품목순번 검색\" id=\"query\"><span id=\"count\"></span> <button onclick=\"window.print()\">인쇄</button></nav>\n<div><table><thead><tr>${csv.split('\\\\r\\\\n')[0].split(',').map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr class=\"'+(r.negative==='Y'?'neg':'')+'\">'+[r.id,...[r.opening,r.production,r.external,r.sales,r.end,r.erp,r.diff].map(f),r.status,r.negative].map((x,i)=>'<td class=\"'+(i===8&&x!=='일치'?'warn':'')+'\">'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>\n<p>합성수량입니다. ERP차이 = ERP − 계산기말. ERP 차이를 계산기말에 반영하지 않았습니다.</p></main>\n<script>let key='전체';const q=document.querySelector('#query'),buttons=document.querySelectorAll('[data-key]');function show(){let n=0;for(let t of document.querySelectorAll('tbody tr')){t.hidden=!(key==='전체'||key===t.cells[8].textContent||key==='음수'&&t.classList.contains('neg'))||!t.cells[0].textContent.includes(q.value.trim().toUpperCase());if(!t.hidden)n++}document.querySelector('#count').textContent=n+'개 표시';buttons.forEach(b=>b.classList.toggle('on',key===b.dataset.key))}buttons.forEach(b=>b.onclick=()=>{key=b.dataset.key;show()});q.oninput=show;show()</script></html>`\n\nreturn [{json:summary,binary:{report:{data:Buffer.from(html).toString(\"base64\"),mimeType:\"text/html\",fileName:\"Synthetic_Monthly.html\",fileExtension:\"html\"},data:{data:Buffer.from('\\uFEFF'+csv).toString('base64'),fileName:'Synthetic_result.csv',mimeType:'text/csv',fileExtension:'csv'}}}]"
+      },
+      "position": [
+        1225,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "합성 CSV 접수": {
+      "main": [
+        [
+          {
+            "node": "CSV 읽기",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CSV 읽기": {
+      "main": [
+        [
+          {
+            "node": "기말 계산",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "기말 계산": {
+      "main": [
+        [
+          {
+            "node": "ERP 대조",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ERP 대조": {
+      "main": [
+        [
+          {
+            "node": "합계 검산",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "합계 검산": {
+      "main": [
+        [
+          {
+            "node": "월보 다운로드",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false
+  }
+}
